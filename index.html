@@ -125,6 +125,30 @@ select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radiu
 .loading{text-align:center;padding:40px;color:var(--gray-400)}
 .loading i{font-size:26px;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── MAPA DE APURAÇÃO ─────────────────────────────────────── */
+.mapa{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px 32px;max-width:1000px}
+.mapa-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--gray-900);padding-bottom:10px;margin-bottom:4px}
+.mapa-head h2{font-size:20px;font-family:'Sora',sans-serif}
+.mapa-head .meta{font-size:12px;color:var(--gray-700);line-height:1.6}
+.mapa table th{background:none;border-bottom:1.5px solid var(--gray-900);text-transform:none;letter-spacing:0;font-size:12px;color:var(--gray-900);text-align:right;padding:10px 8px}
+.mapa table th:first-child{text-align:left}
+.mapa table td{padding:4px 8px;font-size:12.5px;text-align:right;border-bottom:none;font-variant-numeric:tabular-nums}
+.mapa table td:first-child{text-align:left}
+.mapa tr:hover td{background:none}
+.mapa .grp td{font-weight:700;padding-top:16px;text-align:left}
+.mapa .contabil td{font-weight:700;border-bottom:1px solid var(--border)}
+.mapa .total-geral td{border-top:1.5px solid var(--gray-900)}
+.mapa-aviso{font-size:12px;color:var(--amber);background:var(--amber-light);border-radius:var(--radius);padding:10px 12px;margin-top:16px}
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  body{background:#fff}
+  .sidebar,.topbar,.no-print,.toast{display:none!important}
+  .app,.main,.content{display:block!important;overflow:visible!important;padding:0!important;min-height:0!important}
+  #app-root{display:block!important}
+  .mapa{border:none;padding:0;max-width:none}
+  .mapa tr{break-inside:avoid}
+}
 .toast{position:fixed;bottom:24px;right:24px;background:var(--gray-900);color:#fff;padding:12px 18px;border-radius:var(--radius);font-size:13px;font-weight:600;z-index:999;display:none;align-items:center;gap:8px}
 .toast.show{display:flex}
 .toast.success{background:var(--green)}
@@ -191,6 +215,9 @@ select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radiu
 .timeline-detail{font-size:12px;color:var(--gray-600)}
 .timeline-motivo{font-size:12px;color:var(--gray-700);margin-top:6px;padding-top:6px;border-top:1px dashed var(--border)}
 .mov-eq-current i{color:var(--purple)}
+.secao-form{display:flex;align-items:center;gap:6px;font-family:'Sora',sans-serif;font-weight:700;font-size:13px;color:var(--purple);margin:6px 0 12px;padding-top:12px;border-top:1px solid var(--border)}
+.secao-form i{font-size:16px}
+.badge-red{background:var(--red-light);color:var(--red)}
 </style>
 </head>
 <body>
@@ -206,7 +233,7 @@ select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radiu
 <div id="app-root" style="display:none"></div>
 
 <div class="modal-overlay" id="modal-equipamento">
-  <div class="modal">
+  <div class="modal" style="width:600px">
     <div class="modal-header">
       <h3 id="modal-equip-title">Novo equipamento</h3>
       <button class="close-btn" onclick="closeModal('modal-equipamento')">&times;</button>
@@ -215,7 +242,13 @@ select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radiu
       <input type="hidden" id="equip-id">
       <div class="form-group">
         <label>Tipo</label>
-        <input type="text" id="equip-tipo" list="tipos-list" placeholder="Ex: Notebook, Cadeira, Frigobar...">
+        <div class="mov-eq-search-wrap">
+          <div class="search-box" style="padding-right:4px">
+            <input type="text" id="equip-tipo" autocomplete="off" placeholder="Ex: Notebook, Cadeira, Frigobar..." oninput="filtrarTiposEquip(false)" onfocus="filtrarTiposEquip(true)" onchange="sugerirGrupoPeloTipo()">
+            <button type="button" id="equip-tipo-toggle" onclick="toggleTiposEquip()" style="background:none;border:none;cursor:pointer;color:var(--gray-600);font-size:17px;padding:4px 6px;line-height:1" title="Ver todos os tipos"><i class="ti ti-chevron-down"></i></button>
+          </div>
+          <div id="equip-tipo-results" class="mov-eq-results"></div>
+        </div>
         <datalist id="tipos-list">
       <option value="Adaptador de HDMI"></option>
       <option value="Adaptador de rede"></option>
@@ -313,8 +346,62 @@ select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radiu
       </div>
       <div class="form-group">
         <label>Patrimônio</label>
-        <input type="text" id="equip-patrimonio" placeholder="Ex: NB-0231">
+        <input type="text" id="equip-patrimonio" placeholder="Ex: 000275">
+        <div class="form-hint" id="equip-patrimonio-hint"></div>
       </div>
+      <div class="secao-form"><i class="ti ti-receipt"></i> Dados da aquisição</div>
+      <div class="form-row">
+        <div class="form-group"><label>Data da aquisição</label><input type="date" id="equip-aquisicao" onchange="atualizarPreviewDepreciacao();preencherGarantiaAutomatica()"></div>
+        <div class="form-group"><label>Valor (R$)</label><input type="number" id="equip-valor" min="0" step="0.01" placeholder="0,00" oninput="atualizarPreviewDepreciacao()"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:2">
+          <label>Grupo</label>
+          <select id="equip-grupo" onchange="grupoEscolhidoManual=true;atualizarPreviewDepreciacao()"></select>
+        </div>
+        <div class="form-group">
+          <label>Depreciação</label>
+          <input type="text" id="equip-taxa" readonly placeholder="—" style="background:var(--gray-100);color:var(--gray-700);cursor:default">
+        </div>
+      </div>
+      <div class="form-hint" id="equip-depreciacao-preview" style="margin:-6px 0 14px"></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Estado de conservação</label>
+          <select id="equip-estado">
+            <option value="">—</option>
+            <option>Novo</option>
+            <option>Semi novo</option>
+          </select>
+        </div>
+        <div class="form-group mov-eq-search-wrap">
+          <label>Marca</label>
+          <input type="text" id="equip-marca" autocomplete="off" placeholder="Ex: Elgin, Dell..." oninput="abrirSugestoes('equip-marca','marca',false)" onfocus="abrirSugestoes('equip-marca','marca',true)">
+          <div id="equip-marca-sug" class="mov-eq-results" data-sug-for="equip-marca"></div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:2">
+          <label>Fornecedor</label>
+          <div style="display:flex;gap:6px">
+            <select id="equip-fornecedor" style="flex:1;min-width:0"></select>
+            <button type="button" class="btn btn-sm" onclick="openNovoFornecedor(true)" title="Cadastrar um fornecedor novo sem sair daqui"><i class="ti ti-plus"></i> Novo</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Nota fiscal (nº)</label>
+          <input type="text" id="equip-nf" inputmode="numeric" placeholder="Ex: 92028" oninput="this.value=this.value.replace(/\D/g,'')">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Vencimento da garantia</label>
+          <input type="date" id="equip-garantia" onchange="garantiaEditadaManual=true">
+          <div class="form-hint">Preenchida com 1 ano após a aquisição. Pode alterar.</div>
+        </div>
+        <div class="form-group"></div>
+      </div>
+      <div class="secao-form"><i class="ti ti-notes"></i> Outras informações</div>
       <div class="form-group">
         <label>Descrição</label>
         <textarea id="equip-descricao" placeholder="Detalhes opcionais"></textarea>
@@ -349,6 +436,38 @@ select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radiu
 </div>
 
 
+
+<div class="modal-overlay" id="modal-fornecedor">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-fornecedor-title">Novo fornecedor</h3>
+      <button class="close-btn" onclick="closeModal('modal-fornecedor')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="fornecedor-id">
+      <div class="form-group">
+        <label>Nome</label>
+        <input type="text" id="fornecedor-nome" placeholder="Ex: Casa Magalhães">
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>CNPJ (opcional)</label><input type="text" id="fornecedor-cnpj" placeholder="00.000.000/0000-00"></div>
+        <div class="form-group"><label>Contato (opcional)</label><input type="text" id="fornecedor-contato" placeholder="Telefone ou e-mail"></div>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="fornecedor-status">
+          <option value="true">Ativo</option>
+          <option value="false">Inativo</option>
+        </select>
+        <div class="form-hint">Fornecedores inativos somem da lista do cadastro de equipamento, mas continuam nos equipamentos que já estão com eles.</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-fornecedor')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveFornecedor()"><i class="ti ti-check"></i> Salvar</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal-overlay" id="modal-colaborador">
   <div class="modal">
@@ -451,6 +570,39 @@ select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radiu
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-grupo">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-grupo-title">Novo grupo</h3>
+      <button class="close-btn" onclick="closeModal('modal-grupo')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="grupo-id">
+      <div class="form-group">
+        <label>Nome</label>
+        <input type="text" id="grupo-nome" placeholder="Ex: Móveis e utensílios">
+      </div>
+      <div class="form-group">
+        <label>Depreciação (% ao ano)</label>
+        <input type="number" id="grupo-taxa" min="0" max="100" step="0.01" placeholder="Ex: 20">
+        <div class="form-hint">Ao mudar a %, a depreciação de todos os equipamentos do grupo é recalculada.</div>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="grupo-status">
+          <option value="true">Ativo</option>
+          <option value="false">Inativo</option>
+        </select>
+        <div class="form-hint">Grupos inativos somem da lista do cadastro, mas continuam valendo para os equipamentos que já estão neles.</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-grupo')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveGrupo()"><i class="ti ti-check"></i> Salvar</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-auditoria">
   <div class="modal">
     <div class="modal-header">
@@ -516,6 +668,40 @@ select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radiu
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-etiqueta">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Trocar etiqueta</h3>
+      <button class="close-btn" onclick="closeModal('modal-etiqueta')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="etq-equip-id">
+      <div class="form-group">
+        <label>Equipamento</label>
+        <div class="mov-eq-current" style="display:flex" id="etq-equip-info"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Etiqueta atual</label>
+          <input type="text" id="etq-atual" readonly style="background:var(--gray-100);color:var(--gray-700);cursor:default;font-family:monospace">
+        </div>
+        <div class="form-group">
+          <label>Nova etiqueta</label>
+          <input type="text" id="etq-nova" style="font-family:monospace">
+        </div>
+      </div>
+      <div class="form-hint" id="etq-hint" style="margin:-6px 0 14px"></div>
+      <div class="form-group"><label>Registrado por</label><input type="text" id="etq-resp" placeholder="Seu nome"></div>
+      <div class="form-group"><label>Motivo</label><textarea id="etq-mot"></textarea></div>
+      <div class="form-hint">A troca fica registrada no Histórico com o número antigo e o novo. O equipamento passa a usar o número novo em todo o sistema.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-etiqueta')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveTrocaEtiqueta()"><i class="ti ti-check"></i> Trocar etiqueta</button>
+    </div>
+  </div>
+</div>
+
 <datalist id="locais-datalist"></datalist>
 <div class="toast" id="toast"></div>
 
@@ -542,7 +728,8 @@ const MOV_BADGE = {
   'Empréstimo':{cls:'badge-purple',icon:'ti-arrow-big-right-lines'},
   'Descartado':{cls:'badge-gray',icon:'ti-trash'},
   'Em avaliação':{cls:'badge-amber',icon:'ti-clipboard-search'},
-  'Transferência de empresa':{cls:'badge-purple',icon:'ti-building'}
+  'Transferência de empresa':{cls:'badge-purple',icon:'ti-building'},
+  'Troca de etiqueta':{cls:'badge-gray',icon:'ti-tag'}
 };
 const STATUS_EQUIP = ['Disponível','Alocado','Emprestado','Manutenção','Em avaliação','Descartado'];
 const STATUS_META = {
@@ -594,6 +781,13 @@ let equipamentos = [];
 let equipamentosTodos = [];
 let colaboradores = [];
 let locais = [];
+let etiquetasAntigas = [];
+let grupos = []; // grupos de bens com % de depreciação ao ano
+let fornecedores = [];
+let garantiaEditadaManual = false; // se a pessoa mexeu na garantia, a data da aquisição não sobrescreve
+let fornecedorPeloEquipamento = false; // modal de fornecedor aberto de dentro do cadastro de equipamento
+let grupoEscolhidoManual = false; // evita sobrescrever o grupo que a pessoa escolheu
+const DIAS_ALERTA_GARANTIA = 30; // números de etiquetas já substituídas (empresa atual)
 let currentSection = 'equipamentos';
 let eqViewMode = 'tabela';
 
@@ -661,6 +855,8 @@ function renderApp(){
           <div class="nav-item" onclick="navigate('movimentar')"><i class="ti ti-transfer"></i> Movimentar</div>
           <div class="nav-item" onclick="navigate('historico')"><i class="ti ti-history"></i> Histórico</div>
           <div class="nav-item" onclick="navigate('auditoria')"><i class="ti ti-clipboard-check"></i> Auditoria</div>
+          <div class="nav-item" onclick="navigate('garantias')"><i class="ti ti-shield-check"></i> Garantias</div>
+          <div class="nav-item" onclick="navigate('apuracao')"><i class="ti ti-report-money"></i> Mapa de apuração</div>
           <div class="nav-section">Cadastros</div>
           <div class="nav-item" onclick="navigate('cadastros')"><i class="ti ti-address-book"></i> Cadastros</div>
         </nav>
@@ -684,15 +880,17 @@ function emBreve(){ showToast('Essa aba entra na próxima etapa do projeto.', 'e
 async function navigate(section){
   currentSection = section;
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
-  const idx = {equipamentos:0, movimentar:1, historico:2, auditoria:3, cadastros:4}[section];
+  const idx = {equipamentos:0, movimentar:1, historico:2, auditoria:3, garantias:4, apuracao:5, cadastros:6}[section];
   if(idx!==undefined) document.querySelectorAll('.nav-item')[idx].classList.add('active');
-  document.getElementById('topbar-title').textContent = {equipamentos:'Equipamentos', movimentar:'Registrar movimentação', historico:'Histórico de movimentações', auditoria:'Auditoria', cadastros:'Cadastros'}[section] || '';
+  document.getElementById('topbar-title').textContent = {equipamentos:'Equipamentos', movimentar:'Registrar movimentação', historico:'Histórico de movimentações', auditoria:'Auditoria', garantias:'Garantias próximas do vencimento', apuracao:'Mapa de apuração', cadastros:'Cadastros'}[section] || '';
   document.getElementById('topbar-actions').innerHTML = '';
   await loadDados();
   if(section==='equipamentos') renderEquipamentos();
   if(section==='movimentar') renderMovimentar();
   if(section==='historico') renderHistorico(null);
   if(section==='auditoria') renderAuditoria();
+  if(section==='garantias') renderGarantias();
+  if(section==='apuracao') renderApuracao();
   if(section==='cadastros') renderCadastros();
 }
 
@@ -704,8 +902,15 @@ async function loadDados(){
       api(`equipamentos?empresa_id=eq.${empresaAtual.id}&select=*,colaborador_atual:colaboradores!colaborador_atual_id(id,nome,setor),extras:equipamento_colaboradores_extra(colaborador:colaboradores(id,nome)),emprestado_para:empresas!emprestado_para_empresa_id(id,nome)&order=tipo,patrimonio`),
       api(`colaboradores?select=id,nome,setor,cargo,ativo,vinculos:colaborador_empresas(empresa_id)&order=nome`),
       api(`locais?select=id,nome,ativo,vinculos:local_empresas(empresa_id)&order=nome`),
-      api(`equipamentos?select=id,tipo,patrimonio,status,local,empresa_id,colaborador_atual_id,extras:equipamento_colaboradores_extra(colaborador_id)&order=tipo,patrimonio`)
+      api(`equipamentos?select=*,extras:equipamento_colaboradores_extra(colaborador_id)&order=tipo,patrimonio`)
     ]);
+    try{ grupos = await api('grupos_bens?select=*&order=nome'); }catch(err){ grupos = []; }
+    await carregarFornecedores();
+    // números antigos de etiquetas trocadas (continuam "queimados" na sequência)
+    try{
+      const trocas = await api(`movimentacoes?select=patrimonio_anterior,equipamento:equipamentos!inner(empresa_id)&tipo_movimentacao=eq.${encodeURIComponent('Troca de etiqueta')}&equipamento.empresa_id=eq.${empresaAtual.id}`);
+      etiquetasAntigas = (trocas||[]).map(t=>t.patrimonio_anterior).filter(Boolean);
+    }catch(err){ etiquetasAntigas = []; }
     colaboradores.forEach(c=>{ c.empresaIds = (c.vinculos||[]).map(v=>v.empresa_id); });
     locais.forEach(l=>{ l.empresaIds = (l.vinculos||[]).map(v=>v.empresa_id); });
     equipamentosTodos.forEach(e=>{ e.extraIds = (e.extras||[]).map(x=>x.colaborador_id); });
@@ -727,8 +932,15 @@ function renderEquipamentos(){
   equipamentos.forEach(e=>{ if(contagem[e.status]!==undefined) contagem[e.status]++; });
 
   const locaisDisponiveis = locaisConhecidos();
+  const etq = infoEtiquetas();
 
   content.innerHTML = `
+    <div class="card" style="padding:14px 20px;margin-bottom:12px;display:flex;align-items:center;gap:32px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-family:'Sora',sans-serif;font-size:14px"><i class="ti ti-tag" style="color:var(--purple);font-size:18px"></i>Etiquetas ${empresaAtual.nome}</div>
+      <div><div class="stat-label">Último número usado</div><div style="font-family:monospace;font-size:18px;font-weight:700">${etq.ultimo || '—'}</div></div>
+      <div><div class="stat-label">Próximo a colocar</div><div style="font-family:monospace;font-size:18px;font-weight:700;color:var(--purple)">${etq.proximo || '—'}</div></div>
+      <div class="form-hint" style="margin:0;flex:1;min-width:200px">Considera os números atuais e também os de etiquetas já substituídas, para nenhum número ser reaproveitado.</div>
+    </div>
     <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
       <div class="stat-card"><div class="stat-label">Total</div><div class="stat-value">${total}</div></div>
       ${STATUS_EQUIP.map(s=>`<div class="stat-card"><div class="stat-label">${s}</div><div class="stat-value">${contagem[s]}</div></div>`).join('')}
@@ -750,7 +962,7 @@ function renderEquipamentos(){
     <div id="eq-table-wrap" class="card">
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Tipo</th><th>Patrimônio</th><th>Status</th><th>Com quem / Onde</th><th>Setor</th><th>Última auditoria</th><th></th></tr></thead>
+          <thead><tr><th>Tipo</th><th>Patrimônio</th><th>Status</th><th>Com quem / Onde</th><th>Setor</th><th>Depreciado</th><th>Última auditoria</th><th></th></tr></thead>
           <tbody id="eq-tbody"></tbody>
         </table>
       </div>
@@ -1144,7 +1356,7 @@ function filtrarEquipamentos(){
   });
   const tbody = document.getElementById('eq-tbody');
   if(lista.length===0){
-    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="ti ti-devices-off"></i><p>Nenhum equipamento encontrado</p></div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><i class="ti ti-devices-off"></i><p>Nenhum equipamento encontrado</p></div></td></tr>`;
     return;
   }
   tbody.innerHTML = lista.map(e=>{
@@ -1157,12 +1369,14 @@ function filtrarEquipamentos(){
       <td>${statusBadgeEquip(e)}${emprestadoTag}</td>
       <td>${quemOnde}</td>
       <td>${e.colaborador_atual?.setor || e.local || '—'}</td>
+      <td style="white-space:nowrap">${fmtDepreciacaoCurta(e)}</td>
       <td style="color:var(--gray-600)">${fmtAuditoria(e.ultima_auditoria)}</td>
       <td>
         <div class="actions-cell">
           <button class="icon-btn purple" title="Movimentar equipamento" onclick="moverEquipamentoEspecifico('${e.id}')"><i class="ti ti-transfer"></i></button>
           <button class="icon-btn" title="Auditoria" onclick="abrirAuditoria('${e.id}')"><i class="ti ti-clipboard-check"></i></button>
           <button class="icon-btn" title="Ver histórico" onclick="verHistoricoEquipamento('${e.id}')"><i class="ti ti-history"></i></button>
+          <button class="icon-btn purple" title="Trocar etiqueta" onclick="abrirTrocaEtiqueta('${e.id}')"><i class="ti ti-tag"></i></button>
           <button class="icon-btn" title="Editar" onclick="openEditEquipamento('${e.id}')"><i class="ti ti-pencil"></i></button>
           <button class="icon-btn danger" title="Excluir" onclick="deleteEquipamento('${e.id}')"><i class="ti ti-trash"></i></button>
         </div>
@@ -1171,13 +1385,308 @@ function filtrarEquipamentos(){
   }).join('');
 }
 
+// ── LISTA DE TIPOS (substitui o datalist nativo, que não abre em todos os navegadores) ──
+function semAcento(s){
+  return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+}
+
+// tipos da lista padrão + tipos já usados em qualquer equipamento, sem repetir
+function tiposDisponiveis(){
+  const base = Array.from(document.querySelectorAll('#tipos-list option')).map(o=>o.value);
+  const usados = equipamentosTodos.map(e=>e.tipo);
+  const vistos = new Set();
+  const lista = [];
+  base.concat(usados).forEach(t=>{
+    const v = (t||'').trim(); if(!v) return;
+    const k = semAcento(v).replace(/\s+/g,' ');
+    if(vistos.has(k)) return;
+    vistos.add(k); lista.push(v);
+  });
+  return lista.sort((a,b)=>a.localeCompare(b,'pt-BR'));
+}
+
+// mostrarTodos: true ao clicar na setinha/focar (lista completa); false ao digitar (filtra)
+function filtrarTiposEquip(mostrarTodos){
+  const input = document.getElementById('equip-tipo');
+  const results = document.getElementById('equip-tipo-results');
+  const q = mostrarTodos ? '' : semAcento(input.value);
+  const matches = tiposDisponiveis().filter(t=>!q || semAcento(t).includes(q));
+  results.innerHTML = matches.length===0
+    ? `<div style="padding:12px;font-size:13px;color:var(--gray-400)">Nenhum tipo encontrado. Será salvo como um tipo novo.</div>`
+    : matches.map(t=>`<div class="mov-eq-result-item" data-v="${t.replace(/"/g,'&quot;')}" onclick="selecionarTipoEquip(this.dataset.v)"><span><i class="ti ${TIPO_ICON[t]||'ti-device-desktop'}" style="color:var(--gray-400);margin-right:6px"></i>${t}</span></div>`).join('');
+  results.classList.add('open');
+}
+
+function toggleTiposEquip(){
+  const results = document.getElementById('equip-tipo-results');
+  if(results.classList.contains('open')) results.classList.remove('open');
+  else filtrarTiposEquip(true);
+}
+
+function selecionarTipoEquip(tipo){
+  document.getElementById('equip-tipo').value = tipo;
+  sugerirGrupoPeloTipo();
+  document.getElementById('equip-tipo-results').classList.remove('open');
+}
+
+// ── DADOS DA AQUISIÇÃO: grupos, depreciação, sugestões de marca/fornecedor ──
+function fmtMoeda(v){
+  return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+}
+function fmtPct(v){
+  return Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+}
+function fmtData(iso){
+  const d = parseDataLocal(iso);
+  return d ? d.toLocaleDateString('pt-BR') : '—';
+}
+function diasAte(iso){
+  return Math.round((parseDataLocal(iso).getTime() - parseDataLocal(dataHojeLocal()).getTime()) / 86400000);
+}
+
+// depreciação linear desde a data de aquisição, com a % ao ano do grupo
+// mês como número sequencial (ano*12 + mês), pra contar meses entre datas
+function mesIndice(iso){
+  const [a, m] = iso.slice(0,7).split('-').map(Number);
+  return a*12 + (m-1);
+}
+function mesIndiceHoje(){ return mesIndice(dataHojeLocal()); }
+
+// Depreciação MENSAL, como no sistema contábil: a cada mês entra 1/12 da taxa
+// anual do grupo. O mês da aquisição já conta como o 1º mês. Para em 100%.
+// ateMes: índice do mês (mesIndice) até o qual acumular; padrão = mês atual
+function calcDepreciacao(valor, dataAquisicao, grupoId, ateMes){
+  const g = grupos.find(x=>x.id===grupoId);
+  const v = Number(valor);
+  if(!g || !v || !dataAquisicao) return null;
+  const taxa = Number(g.taxa_depreciacao)||0;
+  const fim = ateMes===undefined ? mesIndiceHoje() : ateMes;
+  const meses = Math.max(0, fim - mesIndice(dataAquisicao) + 1);
+  const depreciado = Math.min(v, v * taxa/100/12 * meses);
+  return {taxa, meses, pct: depreciado/v*100, depreciado, atual: v - depreciado};
+}
+
+function fmtDepreciacaoCurta(e){
+  const d = calcDepreciacao(e.valor, e.data_aquisicao, e.grupo_id);
+  if(!d) return '<span style="color:var(--gray-400)">—</span>';
+  return `${fmtMoeda(d.depreciado)} <span style="color:var(--gray-400);font-size:11px">(${fmtPct(d.pct)})</span>`;
+}
+
+function renderGrupoSelect(selId){
+  const sel = document.getElementById('equip-grupo');
+  const opcoes = grupos.filter(g=>g.ativo || g.id===selId);
+  sel.innerHTML = `<option value="">— Sem grupo —</option>` + opcoes.map(g=>`<option value="${g.id}" ${g.id===selId?'selected':''}>${g.nome} (${fmtPct(g.taxa_depreciacao)} a.a.)</option>`).join('');
+}
+
+// tipo "Notebook" sugere o grupo "Notebook"; "Monitor" sugere "Monitores"; "Mouse sem fio" sugere "Mouse"
+function sugerirGrupoPeloTipo(){
+  if(grupoEscolhidoManual) return;
+  const tipo = semAcento(document.getElementById('equip-tipo').value);
+  if(!tipo) return;
+  const g = grupos.find(x=>{
+    if(!x.ativo) return false;
+    const n = semAcento(x.nome);
+    return n===tipo || n.startsWith(tipo) || tipo.startsWith(n+' ') || tipo===n;
+  });
+  if(g){
+    document.getElementById('equip-grupo').value = g.id;
+    atualizarPreviewDepreciacao();
+  }
+}
+
+function atualizarPreviewDepreciacao(){
+  const grupoId = document.getElementById('equip-grupo').value;
+  const g = grupos.find(x=>x.id===grupoId);
+  document.getElementById('equip-taxa').value = g ? `${fmtPct(g.taxa_depreciacao)} ao ano` : '';
+  const d = calcDepreciacao(document.getElementById('equip-valor').value, document.getElementById('equip-aquisicao').value, grupoId);
+  document.getElementById('equip-depreciacao-preview').innerHTML = d
+    ? `Já depreciou <b>${fmtMoeda(d.depreciado)}</b> (${fmtPct(d.pct)}) até este mês (${d.meses} ${d.meses===1?'mês':'meses'} × ${fmtPct(d.taxa/12)} ao mês). Valor contábil: ${fmtMoeda(d.atual)}.`
+    : (g ? 'Informe a data e o valor da aquisição para calcular a depreciação.' : '');
+}
+
+// lista de sugestões a partir dos valores já usados (campo: 'marca' | 'fornecedor')
+function abrirSugestoes(inputId, campo, mostrarTodos){
+  const input = document.getElementById(inputId);
+  const box = document.getElementById(inputId+'-sug');
+  const q = mostrarTodos ? '' : semAcento(input.value);
+  const vistos = new Set(); const lista = [];
+  equipamentosTodos.concat(equipamentos).forEach(e=>{
+    const v = (e[campo]||'').trim(); if(!v) return;
+    const k = semAcento(v); if(vistos.has(k)) return;
+    vistos.add(k); lista.push(v);
+  });
+  const matches = lista.filter(v=>!q || semAcento(v).includes(q)).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  if(matches.length===0){ box.classList.remove('open'); return; }
+  box.innerHTML = matches.slice(0,50).map(v=>`<div class="mov-eq-result-item" data-v="${v.replace(/"/g,'&quot;')}" onclick="document.getElementById('${inputId}').value=this.dataset.v;this.parentElement.classList.remove('open')">${v}</div>`).join('');
+  box.classList.add('open');
+}
+
+// garantia = 1 ano depois da aquisição (só enquanto a pessoa não alterar a garantia na mão)
+function preencherGarantiaAutomatica(){
+  if(garantiaEditadaManual) return;
+  const aq = document.getElementById('equip-aquisicao').value;
+  if(!aq){ document.getElementById('equip-garantia').value = ''; return; }
+  const d = parseDataLocal(aq);
+  d.setFullYear(d.getFullYear()+1);
+  document.getElementById('equip-garantia').value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ── FORNECEDORES ──
+async function carregarFornecedores(){
+  try{ fornecedores = await api('fornecedores?select=*&order=nome'); }catch(err){ fornecedores = []; }
+}
+function fornecedorNome(e){
+  return fornecedores.find(f=>f.id===e.fornecedor_id)?.nome || '';
+}
+function renderFornecedorSelect(selId){
+  const sel = document.getElementById('equip-fornecedor');
+  const opcoes = fornecedores.filter(f=>f.ativo || f.id===selId);
+  sel.innerHTML = `<option value="">— Sem fornecedor —</option>` + opcoes.map(f=>`<option value="${f.id}" ${f.id===selId?'selected':''}>${f.nome}</option>`).join('');
+}
+
+function openNovoFornecedor(doEquipamento){
+  fornecedorPeloEquipamento = !!doEquipamento;
+  document.getElementById('fornecedor-id').value = '';
+  document.getElementById('fornecedor-nome').value = '';
+  document.getElementById('fornecedor-cnpj').value = '';
+  document.getElementById('fornecedor-contato').value = '';
+  document.getElementById('fornecedor-status').value = 'true';
+  document.getElementById('modal-fornecedor-title').textContent = 'Novo fornecedor';
+  openModal('modal-fornecedor');
+  document.getElementById('fornecedor-nome').focus();
+}
+
+function openEditFornecedor(id){
+  const f = fornecedores.find(x=>x.id===id); if(!f) return;
+  fornecedorPeloEquipamento = false;
+  document.getElementById('fornecedor-id').value = f.id;
+  document.getElementById('fornecedor-nome').value = f.nome;
+  document.getElementById('fornecedor-cnpj').value = f.cnpj || '';
+  document.getElementById('fornecedor-contato').value = f.contato || '';
+  document.getElementById('fornecedor-status').value = String(f.ativo);
+  document.getElementById('modal-fornecedor-title').textContent = 'Editar fornecedor';
+  openModal('modal-fornecedor');
+}
+
+async function saveFornecedor(){
+  const id = document.getElementById('fornecedor-id').value;
+  const nome = document.getElementById('fornecedor-nome').value.trim();
+  if(!nome) return showToast('Informe o nome do fornecedor', 'error');
+  const repetido = fornecedores.find(f=>f.id!==id && semAcento(f.nome)===semAcento(nome));
+  if(repetido) return showToast(`Já existe o fornecedor "${repetido.nome}"`, 'error');
+  const data = {
+    nome,
+    cnpj: document.getElementById('fornecedor-cnpj').value.trim() || null,
+    contato: document.getElementById('fornecedor-contato').value.trim() || null,
+    ativo: document.getElementById('fornecedor-status').value === 'true'
+  };
+  try{
+    let novoId = id;
+    if(id) await api('fornecedores?id=eq.'+id, 'PATCH', data);
+    else { const criado = await api('fornecedores', 'POST', data); novoId = criado[0].id; }
+    closeModal('modal-fornecedor');
+    showToast(id ? 'Atualizado!' : 'Fornecedor cadastrado!');
+    if(fornecedorPeloEquipamento){
+      // continua no cadastro do equipamento, já com o fornecedor novo selecionado
+      await carregarFornecedores();
+      renderFornecedorSelect(novoId);
+      fornecedorPeloEquipamento = false;
+    } else {
+      await loadDados(); renderCadastros();
+    }
+  }catch(e){ showToast(e.message, 'error'); }
+}
+
+async function deleteFornecedor(id){
+  const f = fornecedores.find(x=>x.id===id); if(!f) return;
+  const qtd = equipamentosTodos.filter(e=>e.fornecedor_id===id).length;
+  let msg = `Tem certeza que deseja excluir este fornecedor?\n\n${f.nome}`;
+  if(qtd>0) msg += `\n\n${qtd} equipamento(s) estão ligados a ele e ficarão sem fornecedor. Se quiser só tirar da lista, marque como Inativo.`;
+  if(!confirm(msg)) return;
+  try{
+    if(qtd>0) await api('equipamentos?fornecedor_id=eq.'+id, 'PATCH', {fornecedor_id: null});
+    await api('fornecedores?id=eq.'+id, 'DELETE');
+    showToast('Fornecedor excluído!');
+    await loadDados(); renderCadastros();
+  }catch(e){ showToast(e.message, 'error'); }
+}
+
+function renderFornecedoresTab(){
+  const sub = document.getElementById('cadastro-subcontent');
+  document.getElementById('topbar-actions').innerHTML = `<button class="btn btn-primary" onclick="openNovoFornecedor(false)"><i class="ti ti-plus"></i> Novo fornecedor</button>`;
+  sub.innerHTML = `
+    <div class="filters">
+      <div class="search-box"><i class="ti ti-search"></i><input type="text" id="forn-busca" placeholder="Buscar por nome ou CNPJ..." oninput="filtrarFornecedores()"></div>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Contato</th><th>Status</th><th>Equipamentos</th><th></th></tr></thead>
+          <tbody id="forn-tbody"></tbody>
+        </table>
+      </div>
+    </div>`;
+  filtrarFornecedores();
+}
+
+function filtrarFornecedores(){
+  const busca = semAcento(document.getElementById('forn-busca')?.value||'');
+  const lista = fornecedores.filter(f=>!busca || semAcento(`${f.nome} ${f.cnpj||''}`).includes(busca));
+  const tbody = document.getElementById('forn-tbody');
+  if(lista.length===0){
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><i class="ti ti-truck"></i><p>Nenhum fornecedor encontrado</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = lista.map(f=>{
+    const qtd = equipamentosTodos.filter(e=>e.fornecedor_id===f.id).length;
+    return `
+    <tr>
+      <td style="font-weight:600"><i class="ti ti-truck" style="color:var(--gray-400);margin-right:6px"></i>${f.nome}</td>
+      <td style="color:var(--gray-600)">${f.cnpj||'—'}</td>
+      <td style="color:var(--gray-600)">${f.contato||'—'}</td>
+      <td>${f.ativo ? '<span class="badge badge-green">Ativo</span>' : '<span class="badge badge-gray">Inativo</span>'}</td>
+      <td>${qtd}</td>
+      <td>
+        <div class="actions-cell">
+          <button class="icon-btn" title="Editar" onclick="openEditFornecedor('${f.id}')"><i class="ti ti-pencil"></i></button>
+          <button class="icon-btn danger" title="Excluir" onclick="deleteFornecedor('${f.id}')"><i class="ti ti-trash"></i></button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function preencherDadosAquisicao(e){
+  document.getElementById('equip-aquisicao').value = e?.data_aquisicao ? e.data_aquisicao.slice(0,10) : '';
+  document.getElementById('equip-valor').value = e?.valor ?? '';
+  renderGrupoSelect(e?.grupo_id || null);
+  grupoEscolhidoManual = !!e?.grupo_id;
+  const estadoSel = document.getElementById('equip-estado');
+  estadoSel.querySelectorAll('option[data-legado]').forEach(o=>o.remove());
+  if(e?.estado_conservacao && !Array.from(estadoSel.options).some(o=>o.value===e.estado_conservacao)){
+    estadoSel.insertAdjacentHTML('beforeend', `<option data-legado="1">${e.estado_conservacao}</option>`);
+  }
+  estadoSel.value = e?.estado_conservacao || '';
+  document.getElementById('equip-marca').value = e?.marca || '';
+  renderFornecedorSelect(e?.fornecedor_id || null);
+  document.getElementById('equip-nf').value = e?.nota_fiscal || '';
+  document.getElementById('equip-garantia').value = e?.garantia_vencimento ? e.garantia_vencimento.slice(0,10) : '';
+  garantiaEditadaManual = !!e?.garantia_vencimento;
+  document.querySelectorAll('[data-sug-for]').forEach(b=>b.classList.remove('open'));
+  atualizarPreviewDepreciacao();
+}
+
 function openNovoEquipamento(){
   document.getElementById('equip-id').value = '';
   document.getElementById('equip-tipo').value = '';
-  document.getElementById('equip-patrimonio').value = '';
+  document.getElementById('equip-tipo-results').classList.remove('open');
+  const etq = infoEtiquetas();
+  document.getElementById('equip-patrimonio').value = etq.proximo || '';
+  document.getElementById('equip-patrimonio-hint').textContent = etq.proximo ? `Sugerido: próximo número disponível (${etq.proximo}). Último usado: ${etq.ultimo}.` : '';
   document.getElementById('equip-descricao').value = '';
   document.getElementById('equip-observacoes').value = '';
   document.getElementById('equip-status').value = 'Disponível';
+  preencherDadosAquisicao(null);
   equipDestinoRows = [null];
   renderEquipDestinoRows();
   document.getElementById('modal-equip-title').textContent = 'Novo equipamento';
@@ -1188,10 +1697,13 @@ function openEditEquipamento(id){
   const e = equipamentos.find(x=>x.id===id); if(!e) return;
   document.getElementById('equip-id').value = e.id;
   document.getElementById('equip-tipo').value = e.tipo;
+  document.getElementById('equip-tipo-results').classList.remove('open');
   document.getElementById('equip-patrimonio').value = e.patrimonio;
+  document.getElementById('equip-patrimonio-hint').textContent = 'Para trocar uma etiqueta desgastada, use o botão "Trocar etiqueta" na lista, assim a troca fica no histórico.';
   document.getElementById('equip-descricao').value = e.descricao || '';
   document.getElementById('equip-observacoes').value = e.observacoes || '';
   document.getElementById('equip-status').value = e.status;
+  preencherDadosAquisicao(e);
   equipDestinoRows = [];
   if(e.colaborador_atual_id) equipDestinoRows.push('colab:'+e.colaborador_atual_id);
   (e.extras||[]).forEach(x=>{ if(x.colaborador) equipDestinoRows.push('colab:'+x.colaborador.id); });
@@ -1217,7 +1729,15 @@ async function saveEquipamento(){
     observacoes: document.getElementById('equip-observacoes').value.trim() || null,
     status: statusSel,
     colaborador_atual_id: colabIds[0] || null,
-    local: colabIds.length ? null : (dst.locais[0] || null)
+    local: colabIds.length ? null : (dst.locais[0] || null),
+    data_aquisicao: document.getElementById('equip-aquisicao').value || null,
+    valor: document.getElementById('equip-valor').value === '' ? null : Number(document.getElementById('equip-valor').value),
+    grupo_id: document.getElementById('equip-grupo').value || null,
+    estado_conservacao: document.getElementById('equip-estado').value || null,
+    marca: document.getElementById('equip-marca').value.trim() || null,
+    fornecedor_id: document.getElementById('equip-fornecedor').value || null,
+    nota_fiscal: document.getElementById('equip-nf').value.trim() || null,
+    garantia_vencimento: document.getElementById('equip-garantia').value || null
   };
   try{
     let equipId = id;
@@ -1234,7 +1754,8 @@ async function saveEquipamento(){
     }
     closeModal('modal-equipamento');
     showToast(id ? 'Atualizado!' : 'Cadastrado!');
-    await loadDados(); renderEquipamentos();
+    await loadDados();
+    if(currentSection==='garantias') renderGarantias(); else renderEquipamentos();
   }catch(e){ showToast(e.message, 'error'); }
 }
 
@@ -1254,6 +1775,71 @@ async function deleteEquipamento(id){
       showToast(err.message, 'error');
     }
   }
+}
+
+// ── ETIQUETAS: último/próximo número e troca de etiqueta ────
+function numeroEtiqueta(p){
+  const s = (p||'').trim();
+  return /^\d+$/.test(s) ? s : null;
+}
+
+// maior número já usado na empresa atual (atuais + etiquetas substituídas)
+function infoEtiquetas(){
+  const usados = equipamentos.map(e=>e.patrimonio).concat(etiquetasAntigas);
+  let maior = -1, maiorStr = null;
+  usados.forEach(p=>{
+    const s = numeroEtiqueta(p); if(!s) return;
+    const n = parseInt(s, 10);
+    if(n > maior || (n === maior && s.length > maiorStr.length)){ maior = n; maiorStr = s; }
+  });
+  if(maiorStr === null) return {ultimo:null, proximo:null};
+  return {ultimo: maiorStr, proximo: String(maior+1).padStart(maiorStr.length, '0')};
+}
+
+function abrirTrocaEtiqueta(id){
+  const e = equipamentos.find(x=>x.id===id); if(!e) return;
+  const etq = infoEtiquetas();
+  document.getElementById('etq-equip-id').value = e.id;
+  document.getElementById('etq-equip-info').innerHTML = `<i class="ti ti-device-desktop"></i> ${e.tipo} · ${e.patrimonio}`;
+  document.getElementById('etq-atual').value = e.patrimonio;
+  document.getElementById('etq-nova').value = etq.proximo || '';
+  document.getElementById('etq-hint').textContent = etq.proximo ? `Sugerido: próximo número disponível (${etq.proximo}). Pode alterar se a etiqueta nova tiver outro número.` : 'Informe o número da etiqueta nova.';
+  document.getElementById('etq-resp').value = localStorage.getItem('mov_registrado_por') || '';
+  document.getElementById('etq-mot').value = 'Etiqueta desgastada';
+  openModal('modal-etiqueta');
+}
+
+async function saveTrocaEtiqueta(){
+  const id = document.getElementById('etq-equip-id').value;
+  const e = equipamentos.find(x=>x.id===id); if(!e) return;
+  const nova = document.getElementById('etq-nova').value.trim();
+  const responsavel = document.getElementById('etq-resp').value.trim();
+  const motivo = document.getElementById('etq-mot').value.trim();
+  if(!nova) return showToast('Informe o número da nova etiqueta', 'error');
+  if(nova === e.patrimonio) return showToast('A nova etiqueta é igual à atual', 'error');
+  if(!responsavel) return showToast('Informe quem está registrando', 'error');
+  const emUso = equipamentos.find(x=>x.id!==e.id && x.patrimonio===nova);
+  if(emUso) return showToast(`O número ${nova} já está em uso no equipamento ${emUso.tipo}`, 'error');
+  if(etiquetasAntigas.includes(nova) && !confirm(`O número ${nova} já foi usado em uma etiqueta substituída anteriormente.\n\nDeseja usar esse número mesmo assim?`)) return;
+  try{
+    await api('movimentacoes', 'POST', {
+      equipamento_id: e.id,
+      colaborador_origem_id: null,
+      origem_local: null,
+      colaborador_destino_id: null,
+      destino_local: null,
+      tipo_movimentacao: 'Troca de etiqueta',
+      registrado_por: responsavel,
+      motivo: motivo || null,
+      patrimonio_anterior: e.patrimonio,
+      patrimonio_novo: nova
+    });
+    await api('equipamentos?id=eq.'+e.id, 'PATCH', {patrimonio: nova});
+    localStorage.setItem('mov_registrado_por', responsavel);
+    closeModal('modal-etiqueta');
+    showToast(`Etiqueta trocada: ${e.patrimonio} → ${nova}`);
+    await loadDados(); renderEquipamentos();
+  }catch(err){ showToast(err.message, 'error'); }
 }
 
 // ── MOVIMENTAR ──────────────────────────────────────────────
@@ -1314,6 +1900,14 @@ function closeMovEqResultsOutside(evt){
   const histBox = document.getElementById('hist-eq-results');
   const histInput = document.getElementById('hist-eq-search');
   if(histBox && histInput && !histBox.contains(evt.target) && evt.target!==histInput) histBox.classList.remove('open');
+  document.querySelectorAll('[data-sug-for]').forEach(box=>{
+    const inp = document.getElementById(box.dataset.sugFor);
+    if(inp && !box.contains(evt.target) && evt.target!==inp) box.classList.remove('open');
+  });
+  const tipoBox = document.getElementById('equip-tipo-results');
+  const tipoInput = document.getElementById('equip-tipo');
+  const tipoToggle = document.getElementById('equip-tipo-toggle');
+  if(tipoBox && tipoInput && !tipoBox.contains(evt.target) && evt.target!==tipoInput && !(tipoToggle && tipoToggle.contains(evt.target))) tipoBox.classList.remove('open');
 }
 
 function filterMovEq(){
@@ -1474,6 +2068,10 @@ function origemDestinoDisplay(m, lado){
 }
 
 function nomeOrigemDestino(m, lado){
+  if(m.tipo_movimentacao==='Troca de etiqueta'){
+    const num = lado==='origem' ? m.patrimonio_anterior : m.patrimonio_novo;
+    return num ? `Etiqueta ${num}` : null;
+  }
   const pessoa = lado==='origem' ? m.origem : m.destino;
   if(pessoa) return pessoa.nome;
   const nomePreservado = lado==='origem' ? m.colaborador_origem_nome : m.colaborador_destino_nome;
@@ -1507,7 +2105,7 @@ async function renderHistorico(presetEquip){
       <div class="search-box"><i class="ti ti-search"></i><input type="text" id="hist-busca" placeholder="Buscar por patrimônio, pessoa ou responsável..." oninput="filtrarHistorico()"></div>
       <select id="hist-filtro-tipo" onchange="filtrarHistorico()">
         <option value="">Todos os tipos</option>
-        ${TIPOS_MOVIMENTACAO.concat(['Transferência de empresa']).map(t=>`<option>${t}</option>`).join('')}
+        ${TIPOS_MOVIMENTACAO.concat(['Transferência de empresa','Troca de etiqueta']).map(t=>`<option>${t}</option>`).join('')}
       </select>
       <div class="hist-eq-filter" id="hist-eq-filter-wrap"></div>
     </div>
@@ -1689,7 +2287,7 @@ function filtrarHistorico(){
     const badge = MOV_BADGE[m.tipo_movimentacao] || {cls:'badge-gray',icon:'ti-transfer'};
     const origemNome = nomeOrigemDestino(m,'origem');
     const destinoNome = nomeOrigemDestino(m,'destino');
-    const podeEditar = m.tipo_movimentacao !== 'Transferência de empresa';
+    const podeEditar = m.tipo_movimentacao !== 'Transferência de empresa' && m.tipo_movimentacao !== 'Troca de etiqueta';
     return `
     <tr>
       <td style="white-space:nowrap;color:var(--gray-600)">${fmtDateTime(m.data_movimentacao)}</td>
@@ -1710,12 +2308,17 @@ function filtrarHistorico(){
 }
 
 function exportEquipamentosCSV(){
-  const linhas = [['Tipo','Patrimônio','Status','Com quem/Onde','Setor','Última auditoria','Descrição','Observações']];
+  const linhas = [['Tipo','Patrimônio','Status','Com quem/Onde','Setor','Última auditoria','Descrição','Observações','Data da aquisição','Valor','Grupo','% depreciação a.a.','Valor já depreciado','% já depreciado','Estado de conservação','Marca','Fornecedor','Nota fiscal','Vencimento da garantia']];
   equipamentos.forEach(e=>{
     const nomes = [e.colaborador_atual?.nome, ...(e.extras||[]).map(x=>x.colaborador?.nome).filter(Boolean)].filter(Boolean);
     const quemOnde = nomes.length ? nomes.join(' / ') : (e.local || '');
+    const dep = calcDepreciacao(e.valor, e.data_aquisicao, e.grupo_id);
     linhas.push([
-      e.tipo, e.patrimonio, e.status, quemOnde, e.colaborador_atual?.setor || '', e.ultima_auditoria ? new Date(e.ultima_auditoria).toLocaleDateString('pt-BR') : '', e.descricao||'', e.observacoes||''
+      e.tipo, e.patrimonio, e.status, quemOnde, e.colaborador_atual?.setor || '', e.ultima_auditoria ? new Date(e.ultima_auditoria).toLocaleDateString('pt-BR') : '', e.descricao||'', e.observacoes||'',
+      e.data_aquisicao ? fmtData(e.data_aquisicao) : '', e.valor!=null ? Number(e.valor).toLocaleString('pt-BR',{minimumFractionDigits:2}) : '',
+      grupos.find(g=>g.id===e.grupo_id)?.nome || '', grupos.find(g=>g.id===e.grupo_id)?.taxa_depreciacao ?? '',
+      dep ? dep.depreciado.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : '', dep ? fmtPct(dep.pct) : '',
+      e.estado_conservacao||'', e.marca||'', fornecedorNome(e), e.nota_fiscal||'', e.garantia_vencimento ? fmtData(e.garantia_vencimento) : ''
     ]);
   });
   const csv = linhas.map(l=>l.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
@@ -1874,10 +2477,14 @@ function renderCadastros(){
     <div class="filters" style="margin-bottom:16px">
       <button class="btn ${cadastroSubTab==='colaboradores'?'btn-primary':''}" onclick="switchCadastroTab('colaboradores')"><i class="ti ti-users"></i> Colaboradores</button>
       <button class="btn ${cadastroSubTab==='locais'?'btn-primary':''}" onclick="switchCadastroTab('locais')"><i class="ti ti-map-pin"></i> Locais</button>
+      <button class="btn ${cadastroSubTab==='grupos'?'btn-primary':''}" onclick="switchCadastroTab('grupos')"><i class="ti ti-category"></i> Grupos</button>
+      <button class="btn ${cadastroSubTab==='fornecedores'?'btn-primary':''}" onclick="switchCadastroTab('fornecedores')"><i class="ti ti-truck"></i> Fornecedores</button>
     </div>
     <div id="cadastro-subcontent"></div>
   `;
   if(cadastroSubTab==='colaboradores') renderColaboradoresTab();
+  else if(cadastroSubTab==='grupos') renderGruposTab();
+  else if(cadastroSubTab==='fornecedores') renderFornecedoresTab();
   else renderLocaisTab();
 }
 
@@ -2215,6 +2822,286 @@ async function deleteLocal(id){
     showToast('Local excluído!');
     await loadDados(); renderCadastros();
   }catch(e){ showToast(e.message, 'error'); }
+}
+
+// ── Grupos de bens (% de depreciação ao ano) ──
+function renderGruposTab(){
+  const sub = document.getElementById('cadastro-subcontent');
+  const actions = document.getElementById('topbar-actions');
+  actions.innerHTML = `<button class="btn btn-primary" onclick="openNovoGrupo()"><i class="ti ti-plus"></i> Novo grupo</button>`;
+  if(!grupos.length){
+    sub.innerHTML = `<div class="card"><div class="empty-state"><i class="ti ti-category"></i><p>Nenhum grupo cadastrado.</p><p style="font-size:12px;margin-top:6px">Se você ainda não rodou o SQL dos grupos no Supabase, rode antes de cadastrar.</p></div></div>`;
+    return;
+  }
+  sub.innerHTML = `
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Grupo</th><th>Depreciação ao ano</th><th>Status</th><th>Equipamentos</th><th></th></tr></thead>
+          <tbody>
+            ${grupos.map(g=>{
+              const qtd = equipamentosTodos.filter(e=>e.grupo_id===g.id).length;
+              return `
+              <tr>
+                <td style="font-weight:600"><i class="ti ti-category" style="color:var(--gray-400);margin-right:6px"></i>${g.nome}</td>
+                <td>${fmtPct(g.taxa_depreciacao)}</td>
+                <td>${g.ativo ? '<span class="badge badge-green">Ativo</span>' : '<span class="badge badge-gray">Inativo</span>'}</td>
+                <td>${qtd}</td>
+                <td>
+                  <div class="actions-cell">
+                    <button class="icon-btn" title="Editar" onclick="openEditGrupo('${g.id}')"><i class="ti ti-pencil"></i></button>
+                    <button class="icon-btn danger" title="Excluir" onclick="deleteGrupo('${g.id}')"><i class="ti ti-trash"></i></button>
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function openNovoGrupo(){
+  document.getElementById('grupo-id').value = '';
+  document.getElementById('grupo-nome').value = '';
+  document.getElementById('grupo-taxa').value = '';
+  document.getElementById('grupo-status').value = 'true';
+  document.getElementById('modal-grupo-title').textContent = 'Novo grupo';
+  openModal('modal-grupo');
+}
+
+function openEditGrupo(id){
+  const g = grupos.find(x=>x.id===id); if(!g) return;
+  document.getElementById('grupo-id').value = g.id;
+  document.getElementById('grupo-nome').value = g.nome;
+  document.getElementById('grupo-taxa').value = g.taxa_depreciacao;
+  document.getElementById('grupo-status').value = String(g.ativo);
+  document.getElementById('modal-grupo-title').textContent = 'Editar grupo';
+  openModal('modal-grupo');
+}
+
+async function saveGrupo(){
+  const id = document.getElementById('grupo-id').value;
+  const nome = document.getElementById('grupo-nome').value.trim();
+  const taxaTxt = document.getElementById('grupo-taxa').value;
+  if(!nome) return showToast('Informe o nome do grupo', 'error');
+  if(taxaTxt==='') return showToast('Informe a % de depreciação ao ano', 'error');
+  const taxa = Number(taxaTxt);
+  if(taxa < 0 || taxa > 100) return showToast('A % deve ficar entre 0 e 100', 'error');
+  const data = { nome, taxa_depreciacao: taxa, ativo: document.getElementById('grupo-status').value === 'true' };
+  try{
+    if(id) await api('grupos_bens?id=eq.'+id, 'PATCH', data);
+    else await api('grupos_bens', 'POST', data);
+    closeModal('modal-grupo');
+    showToast(id ? 'Atualizado!' : 'Cadastrado!');
+    await loadDados(); renderCadastros();
+  }catch(e){ showToast(e.message, 'error'); }
+}
+
+async function deleteGrupo(id){
+  const g = grupos.find(x=>x.id===id); if(!g) return;
+  const qtd = equipamentosTodos.filter(e=>e.grupo_id===id).length;
+  let msg = `Tem certeza que deseja excluir este grupo?\n\n${g.nome}`;
+  if(qtd>0) msg += `\n\n${qtd} equipamento(s) estão nesse grupo e ficarão sem grupo (sem cálculo de depreciação). Se quiser só tirar da lista, marque o grupo como Inativo.`;
+  if(!confirm(msg)) return;
+  try{
+    if(qtd>0) await api('equipamentos?grupo_id=eq.'+id, 'PATCH', {grupo_id: null});
+    await api('grupos_bens?id=eq.'+id, 'DELETE');
+    showToast('Grupo excluído!');
+    await loadDados(); renderCadastros();
+  }catch(e){ showToast(e.message, 'error'); }
+}
+
+// ── GARANTIAS ────────────────────────────────────────────────
+function situacaoGarantia(iso){
+  const dias = diasAte(iso);
+  if(dias < 0) return {cls:'badge-red', icon:'ti-shield-x', txt: dias===-1 ? 'Venceu há 1 dia' : `Venceu há ${-dias} dias`};
+  if(dias === 0) return {cls:'badge-red', icon:'ti-alert-triangle', txt:'Vence hoje'};
+  if(dias <= DIAS_ALERTA_GARANTIA) return {cls:'badge-amber', icon:'ti-alert-triangle', txt: dias===1 ? 'Vence amanhã' : `Vence em ${dias} dias`};
+  return {cls:'badge-green', icon:'ti-shield-check', txt:'Em garantia'};
+}
+
+function renderGarantias(){
+  const content = document.getElementById('content');
+  document.getElementById('topbar-actions').innerHTML = '';
+  const comGarantia = equipamentos.filter(e=>e.garantia_vencimento && e.status!=='Descartado');
+  const proximas = comGarantia.filter(e=>{ const d = diasAte(e.garantia_vencimento); return d>=0 && d<=DIAS_ALERTA_GARANTIA; }).length;
+  const vencidas = comGarantia.filter(e=>diasAte(e.garantia_vencimento)<0).length;
+  const vigentes = comGarantia.length - proximas - vencidas;
+  content.innerHTML = `
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat-card"><div class="stat-label">Vencem nos próximos ${DIAS_ALERTA_GARANTIA} dias</div><div class="stat-value" style="color:var(--amber)">${proximas}</div></div>
+      <div class="stat-card"><div class="stat-label">Garantia vencida</div><div class="stat-value" style="color:var(--red)">${vencidas}</div></div>
+      <div class="stat-card"><div class="stat-label">Em garantia (mais de ${DIAS_ALERTA_GARANTIA} dias)</div><div class="stat-value" style="color:var(--green)">${vigentes}</div></div>
+    </div>
+    <div class="filters">
+      <div class="search-box"><i class="ti ti-search"></i><input type="text" id="gar-busca" placeholder="Buscar por patrimônio, tipo, marca ou fornecedor..." oninput="filtrarGarantias()"></div>
+      <select id="gar-filtro" onchange="filtrarGarantias()">
+        <option value="proximas">Vencem nos próximos ${DIAS_ALERTA_GARANTIA} dias</option>
+        <option value="vencidas">Garantia vencida</option>
+        <option value="todas">Todos com garantia informada</option>
+      </select>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tipo</th><th>Patrimônio</th><th>Marca</th><th>Fornecedor</th><th>Nota fiscal</th><th>Com quem / Onde</th><th>Vencimento</th><th>Situação</th><th></th></tr></thead>
+          <tbody id="gar-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="form-hint" style="margin-top:10px">Equipamentos descartados não aparecem aqui. A data da garantia é informada no cadastro do equipamento.</div>`;
+  filtrarGarantias();
+}
+
+function filtrarGarantias(){
+  const busca = semAcento(document.getElementById('gar-busca')?.value||'');
+  const filtro = document.getElementById('gar-filtro')?.value||'proximas';
+  let lista = equipamentos.filter(e=>e.garantia_vencimento && e.status!=='Descartado').filter(e=>{
+    const d = diasAte(e.garantia_vencimento);
+    if(filtro==='proximas' && !(d>=0 && d<=DIAS_ALERTA_GARANTIA)) return false;
+    if(filtro==='vencidas' && !(d<0)) return false;
+    if(busca){
+      const txt = semAcento(`${e.patrimonio} ${e.tipo} ${e.marca||''} ${fornecedorNome(e)}`);
+      if(!txt.includes(busca)) return false;
+    }
+    return true;
+  });
+  lista.sort((a,b)=> filtro==='vencidas' ? b.garantia_vencimento.localeCompare(a.garantia_vencimento) : a.garantia_vencimento.localeCompare(b.garantia_vencimento));
+  const tbody = document.getElementById('gar-tbody');
+  if(lista.length===0){
+    const msg = filtro==='proximas' ? `Nenhuma garantia vence nos próximos ${DIAS_ALERTA_GARANTIA} dias` : filtro==='vencidas' ? 'Nenhuma garantia vencida' : 'Nenhum equipamento com garantia informada';
+    tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><i class="ti ti-shield-check"></i><p>${msg}</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = lista.map(e=>{
+    const sit = situacaoGarantia(e.garantia_vencimento);
+    return `
+    <tr>
+      <td><i class="ti ${TIPO_ICON[e.tipo]||'ti-device-desktop'}" style="color:var(--gray-400);margin-right:6px"></i>${e.tipo}</td>
+      <td style="font-family:monospace">${e.patrimonio}</td>
+      <td>${e.marca||'—'}</td>
+      <td>${fornecedorNome(e)||'—'}</td>
+      <td>${e.nota_fiscal||'—'}</td>
+      <td>${quemEstaComEquipamento(e)}</td>
+      <td style="white-space:nowrap">${fmtData(e.garantia_vencimento)}</td>
+      <td><span class="badge ${sit.cls}"><i class="ti ${sit.icon}"></i>${sit.txt}</span></td>
+      <td><button class="icon-btn" title="Editar equipamento" onclick="openEditEquipamento('${e.id}')"><i class="ti ti-pencil"></i></button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── MAPA DE APURAÇÃO ─────────────────────────────────────────
+function fmtNum(v){
+  return Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function mesAnoTexto(idx){
+  return `${String(idx%12+1).padStart(2,'0')}/${Math.floor(idx/12)}`;
+}
+function mesInputHoje(){ return dataHojeLocal().slice(0,7); }
+
+function renderApuracao(){
+  apuBaixasCache = null;
+  const content = document.getElementById('content');
+  document.getElementById('topbar-actions').innerHTML = `<button class="btn btn-primary" onclick="window.print()"><i class="ti ti-printer"></i> Imprimir / salvar PDF</button>`;
+  content.innerHTML = `
+    <div class="filters no-print">
+      <div class="form-group" style="margin:0;display:flex;align-items:center;gap:8px"><label style="margin:0">De</label><input type="month" id="apu-de" value="${mesInputHoje()}" onchange="gerarApuracao()"></div>
+      <div class="form-group" style="margin:0;display:flex;align-items:center;gap:8px"><label style="margin:0">Até</label><input type="month" id="apu-ate" value="${mesInputHoje()}" onchange="gerarApuracao()"></div>
+      <span class="form-hint" style="margin:0">Para salvar em PDF, clique em Imprimir e escolha "Salvar como PDF" como impressora.</span>
+    </div>
+    <div id="apu-relatorio"><div class="loading"><i class="ti ti-refresh"></i><p style="margin-top:12px">Calculando...</p></div></div>`;
+  gerarApuracao();
+}
+
+let apuBaixasCache = null; // equipamento_id -> data do descarte (carregado uma vez por abertura)
+
+async function gerarApuracao(){
+  const wrap = document.getElementById('apu-relatorio');
+  const deTxt = document.getElementById('apu-de').value;
+  const ateTxt = document.getElementById('apu-ate').value;
+  if(!deTxt || !ateTxt){ wrap.innerHTML = `<div class="empty-state"><p>Informe o período</p></div>`; return; }
+  const S = mesIndice(deTxt+'-01');
+  const E = mesIndice(ateTxt+'-01');
+  if(E < S){ wrap.innerHTML = `<div class="empty-state"><i class="ti ti-calendar-x"></i><p>O mês final precisa ser igual ou depois do inicial</p></div>`; return; }
+
+  // data da baixa = movimentação "Descartado" mais recente de cada equipamento descartado
+  if(!apuBaixasCache){
+    apuBaixasCache = {};
+    try{
+      const movs = await api(`movimentacoes?select=equipamento_id,data_movimentacao,equipamento:equipamentos!inner(empresa_id)&tipo_movimentacao=eq.Descartado&equipamento.empresa_id=eq.${empresaAtual.id}&order=data_movimentacao.asc`);
+      movs.forEach(m=>{ apuBaixasCache[m.equipamento_id] = m.data_movimentacao; });
+    }catch(err){
+      wrap.innerHTML = `<div class="empty-state"><i class="ti ti-wifi-off"></i><p>Erro ao carregar os descartes: ${err.message}</p></div>`;
+      apuBaixasCache = null; return;
+    }
+  }
+
+  const semDados = [];
+  const descartadoSemData = [];
+  const porGrupo = {}; // grupoId -> totais
+
+  equipamentos.forEach(e=>{
+    const v = Number(e.valor);
+    const g = grupos.find(x=>x.id===e.grupo_id);
+    if(!v || !e.data_aquisicao || !g){ if(e.status!=='Descartado') semDados.push(e); return; }
+    const A = mesIndice(e.data_aquisicao);
+    let B = Infinity; // mês da baixa
+    if(e.status==='Descartado'){
+      if(apuBaixasCache[e.id]) B = mesIndice(apuBaixasCache[e.id].slice(0,10));
+      else descartadoSemData.push(e);
+    }
+    // depreciação acumulada até o mês M (respeitando a baixa)
+    const depAte = M => calcDepreciacao(v, e.data_aquisicao, e.grupo_id, Math.min(M, B)).depreciado;
+
+    const t = porGrupo[g.id] = porGrupo[g.id] || {grupo:g, pAnt:0, aq:0, bxP:0, dAnt:0, quota:0, bxD:0, qtd:0};
+    if(A > E || B < S) return; // fora do período (comprado depois ou baixado antes)
+    t.qtd++;
+    if(A < S){ t.pAnt += v; t.dAnt += depAte(S-1); }
+    else t.aq += v;
+    t.quota += depAte(Math.min(E, B)) - (A < S ? depAte(S-1) : 0);
+    if(B >= S && B <= E){ t.bxP += v; t.bxD += depAte(B); }
+  });
+
+  const gruposComDados = Object.values(porGrupo).filter(t=>t.qtd>0).sort((a,b)=>a.grupo.nome.localeCompare(b.grupo.nome,'pt-BR'));
+  const total = {pAnt:0, aq:0, bxP:0, dAnt:0, quota:0, bxD:0};
+  gruposComDados.forEach(t=>Object.keys(total).forEach(k=>total[k]+=t[k]));
+
+  const blocos = (t, titulo, cls) => {
+    const pAtual = t.pAnt + t.aq - t.bxP;
+    const dAtual = t.dAnt + t.quota - t.bxD;
+    return `
+      <tr class="grp ${cls||''}"><td colspan="6">${titulo}</td></tr>
+      <tr><td>Principal</td><td>${fmtNum(t.pAnt)}</td><td>${fmtNum(t.aq)}</td><td>${fmtNum(t.bxP)}</td><td></td><td>${fmtNum(pAtual)}</td></tr>
+      <tr><td>Depreciação (−)</td><td>${fmtNum(t.dAnt)}</td><td>${fmtNum(0)}</td><td>${fmtNum(t.bxD)}</td><td>${fmtNum(t.quota)}</td><td>${fmtNum(dAtual)}</td></tr>
+      <tr class="contabil"><td>Valor contábil (=)</td><td>${fmtNum(t.pAnt - t.dAnt)}</td><td>${fmtNum(t.aq)}</td><td>${fmtNum(t.bxP - t.bxD)}</td><td></td><td>${fmtNum(pAtual - dAtual)}</td></tr>`;
+  };
+
+  const periodo = S===E ? mesAnoTexto(S) : `${mesAnoTexto(S)} a ${mesAnoTexto(E)}`;
+  const agora = new Date();
+  let avisos = '';
+  if(semDados.length) avisos += `<div class="mapa-aviso no-print"><i class="ti ti-alert-triangle"></i> ${semDados.length} equipamento(s) não entram no relatório por falta de data de aquisição, valor ou grupo: ${semDados.slice(0,15).map(e=>e.patrimonio).join(', ')}${semDados.length>15?'...':''}</div>`;
+  if(descartadoSemData.length) avisos += `<div class="mapa-aviso no-print"><i class="ti ti-alert-triangle"></i> ${descartadoSemData.length} equipamento(s) estão como Descartado, mas sem movimentação de descarte no Histórico. Sem a data, eles foram tratados como ativos: ${descartadoSemData.slice(0,15).map(e=>e.patrimonio).join(', ')}</div>`;
+
+  wrap.innerHTML = `
+    <div class="mapa">
+      <div class="mapa-head">
+        <div>
+          <h2>Mapa de Apuração</h2>
+          <div class="meta">Empresa: <b>${empresaAtual.nome}</b><br>Período: ${periodo} · Bens ativos no período · Detalhado pelo grupo</div>
+        </div>
+        <div class="meta" style="text-align:right">Emitido em ${agora.toLocaleDateString('pt-BR')} às ${agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}<br>Valores em R$</div>
+      </div>
+      ${gruposComDados.length===0 ? `<div class="empty-state"><i class="ti ti-report-off"></i><p>Nenhum bem com data de aquisição, valor e grupo no período</p></div>` : `
+      <table>
+        <thead><tr><th>Bem</th><th>Saldo anterior</th><th>Aquisições</th><th>Baixas</th><th>Quota deprec.</th><th>Saldo atual</th></tr></thead>
+        <tbody>
+          ${gruposComDados.map(t=>blocos(t, `Grupo: ${t.grupo.nome} (${fmtPct(t.grupo.taxa_depreciacao)} a.a.)`)).join('')}
+          ${blocos(total, 'Total geral', 'total-geral')}
+        </tbody>
+      </table>`}
+      ${avisos}
+    </div>`;
 }
 
 // ── AUDITORIA ────────────────────────────────────────────────
